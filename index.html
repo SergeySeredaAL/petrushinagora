@@ -657,37 +657,45 @@ function hasBadWords(str) {
   return badRoots.some(root => clean.includes(root));
 }
 
-  const DB_URL = "https://petrushinagora-3d836-default-rtdb.europe-west1.firebasedatabase.app/messages";
+  const STORAGE_KEY = 'petrushina_gora_guestbook_v1';
 
-  async function loadMsgs() {
-    const list = document.getElementById('gList');
+  const DEFAULT_MSGS = [
+    {
+      name: 'Сергей (создатель сайта)',
+      cat: 'Отзыв о деревне',
+      date: '30.12.2026',
+      text: 'Друзья, земляки и гости нашей родной Петрушиной Горы! Для меня эта деревня — не просто точка на карте, а место, которое занимает особое место в сердце. Я искренне люблю нашу Петрушину Гору, её тихие берега над Оредежем, сосновые боры, Молосовские озёра и богатую историю, которую мы обязаны беречь и передавать дальше. Именно из любви к родному краю и родился этот сайт. Буду очень рад, если вы поделитесь здесь своими воспоминаниями, семейными историями или просто тёплыми словами о нашей деревне!'
+    }
+  ];
+
+  function getMsgs() {
     try {
-      const res = await fetch(DB_URL + ".json");
-      const data = await res.json();
-      list.innerHTML = '';
-      if (!data) {
-        list.innerHTML = '<p id="emptyMsg" style="color: var(--muted); font-style: italic; text-align: center; padding: 30px 10px;">В гостевой книге пока нет записей. Станьте первым, кто оставит отзыв или историю о Петрушиной Горе!</p>';
-        return;
-      }
-      const items = Object.entries(data).reverse();
-      items.forEach(([id, item]) => {
-        const card = document.createElement('div');
-        card.className = 'msg-card';
-        card.innerHTML = `
-          <div class="msg-meta">
-            <div>${escapeHtml(item.name)} <span class="msg-badge">${escapeHtml(item.cat)}</span> <span>• ${escapeHtml(item.date)}</span></div>
-            <button type="button" class="del-btn" onclick="delMsg('${id}')">Удалить</button>
-          </div>
-          <p>${escapeHtml(item.text)}</p>
-        `;
-        list.appendChild(card);
-      });
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(saved) && saved.length ? saved : DEFAULT_MSGS;
     } catch (e) {
-      list.innerHTML = '<p style="color: var(--muted); text-align: center;">Загрузка записей...</p>';
+      return DEFAULT_MSGS;
     }
   }
 
-  async function addMsg(e) {
+  function renderMsgs() {
+    const list = document.getElementById('gList');
+    const items = getMsgs();
+    list.innerHTML = '';
+    items.forEach((item, idx) => {
+      const card = document.createElement('div');
+      card.className = 'msg-card';
+      card.innerHTML = `
+        <div class="msg-meta">
+          <div>${escapeHtml(item.name)} <span class="msg-badge">${escapeHtml(item.cat)}</span> <span>• ${escapeHtml(item.date)}</span></div>
+          <button type="button" class="del-btn" onclick="delMsg(${idx})">Удалить</button>
+        </div>
+        <p>${escapeHtml(item.text)}</p>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  function addMsg(e) {
     e.preventDefault();
     const name = document.getElementById('gName').value.trim();
     const cat = document.getElementById('gCat').value;
@@ -702,19 +710,19 @@ function hasBadWords(str) {
     if (warn) warn.style.display = 'none';
 
     const date = new Date().toLocaleDateString('ru-RU');
-    await fetch(DB_URL + ".json", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, cat, text, date })
-    });
+    const items = getMsgs();
+    items.unshift({ name, cat, text, date });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     e.target.reset();
-    loadMsgs();
+    renderMsgs();
   }
 
-  async function delMsg(id) {
-    if (!confirm('Удалить эту запись из общей базы?')) return;
-    await fetch(`${DB_URL}/${id}.json`, { method: "DELETE" });
-    loadMsgs();
+  function delMsg(idx) {
+    if (!confirm('Удалить эту запись?')) return;
+    const items = getMsgs();
+    items.splice(idx, 1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.length ? items : DEFAULT_MSGS));
+    renderMsgs();
   }
 
   function toggleAdmin() {
@@ -736,7 +744,8 @@ function hasBadWords(str) {
     }
   }
 
-  loadMsgs();
+  renderMsgs();
+
 </script>
 </body>
 <!-- Yandex.Metrika counter -->
