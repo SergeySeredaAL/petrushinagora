@@ -657,62 +657,86 @@ function hasBadWords(str) {
   return badRoots.some(root => clean.includes(root));
 }
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
+  const DB_URL = "https://petrushinagora-3d836-default-rtdb.europe-west1.firebasedatabase.app/messages";
 
-function addMsg(e) {
-  e.preventDefault();
-  const name = document.getElementById('gName').value.trim();
-  const cat = document.getElementById('gCat').value;
-  const text = document.getElementById('gText').value.trim();
-  const warn = document.getElementById('warnBox');
-
-  if (!name || !text) return;
-
-  if (hasBadWords(name) || hasBadWords(text)) {
-    warn.style.display = 'block';
-    return;
+  async function loadMsgs() {
+    const list = document.getElementById('gList');
+    try {
+      const res = await fetch(DB_URL + ".json");
+      const data = await res.json();
+      list.innerHTML = '';
+      if (!data) {
+        list.innerHTML = '<p id="emptyMsg" style="color: var(--muted); font-style: italic; text-align: center; padding: 30px 10px;">В гостевой книге пока нет записей. Станьте первым, кто оставит отзыв или историю о Петрушиной Горе!</p>';
+        return;
+      }
+      const items = Object.entries(data).reverse();
+      items.forEach(([id, item]) => {
+        const card = document.createElement('div');
+        card.className = 'msg-card';
+        card.innerHTML = `
+          <div class="msg-meta">
+            <div>${escapeHtml(item.name)} <span class="msg-badge">${escapeHtml(item.cat)}</span> <span>• ${escapeHtml(item.date)}</span></div>
+            <button type="button" class="del-btn" onclick="delMsg('${id}')">Удалить</button>
+          </div>
+          <p>${escapeHtml(item.text)}</p>
+        `;
+        list.appendChild(card);
+      });
+    } catch (e) {
+      list.innerHTML = '<p style="color: var(--muted); text-align: center;">Загрузка записей...</p>';
+    }
   }
-  warn.style.display = 'none';
 
-  const empty = document.getElementById('emptyState');
-  if (empty) empty.remove();
+  async function addMsg(e) {
+    e.preventDefault();
+    const name = document.getElementById('gName').value.trim();
+    const cat = document.getElementById('gCat').value;
+    const text = document.getElementById('gText').value.trim();
+    const warn = document.getElementById('warnBox');
+    if (!name || !text) return;
 
-  const date = new Date().toLocaleDateString('ru-RU');
-  const card = document.createElement('div');
-  card.className = 'msg-card';
-  card.innerHTML = `
-    <div class="msg-meta">
-      <span>${escapeHtml(name)}</span>
-      <span class="msg-tag">${escapeHtml(cat)}</span>
-      <span class="msg-date">• ${date}</span>
-      <button type="button" class="del-btn" onclick="this.closest('.msg-card').remove()">Удалить</button>
-    </div>
-    <p>${escapeHtml(text)}</p>
-  `;
-  document.getElementById('gList').prepend(card);
-  e.target.reset();
-}
+    if (hasBadWords(name) || hasBadWords(text)) {
+      if (warn) warn.style.display = 'block';
+      return;
+    }
+    if (warn) warn.style.display = 'none';
 
-function toggleAdmin() {
-  const wrap = document.getElementById('gListWrap');
-  const btn = document.getElementById('adminToggle');
-  if (wrap.classList.contains('admin-mode')) {
-    wrap.classList.remove('admin-mode');
-    btn.classList.remove('on');
-    btn.textContent = 'Модерация';
-    return;
+    const date = new Date().toLocaleDateString('ru-RU');
+    await fetch(DB_URL + ".json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, cat, text, date })
+    });
+    e.target.reset();
+    loadMsgs();
   }
-  const pass = prompt('Введите пароль администратора:');
-  if (pass === '0513') {
-    wrap.classList.add('admin-mode');
-    btn.classList.add('on');
-    btn.textContent = 'Модерация вкл.';
-  } else if (pass !== null) {
-    alert('Неверный пароль');
+
+  async function delMsg(id) {
+    if (!confirm('Удалить эту запись из общей базы?')) return;
+    await fetch(`${DB_URL}/${id}.json`, { method: "DELETE" });
+    loadMsgs();
   }
-}
+
+  function toggleAdmin() {
+    const wrap = document.getElementById('gListWrap');
+    const btn = document.getElementById('adminToggle');
+    if (wrap.classList.contains('admin-mode')) {
+      wrap.classList.remove('admin-mode');
+      btn.classList.remove('on');
+      btn.textContent = 'Модерация';
+      return;
+    }
+    const pass = prompt('Введите пароль администратора:');
+    if (pass === '0513') {
+      wrap.classList.add('admin-mode');
+      btn.classList.add('on');
+      btn.textContent = 'Модерация вкл.';
+    } else if (pass !== null) {
+      alert('Неверный пароль.');
+    }
+  }
+
+  loadMsgs();
 </script>
 </body>
 <!-- Yandex.Metrika counter -->
